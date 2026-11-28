@@ -1,12 +1,12 @@
 """
 Lead Generation — Email images
-Logo, client logos and portfolio photos, resized and converted for email.
+Logo, client logos and project photos, resized and converted for email.
 
 Drop files into these folders; they are resized automatically on send:
     templates/assets/logo.png     logo with white lettering, transparent, for the black header
     templates/assets/hero.jpg     photo behind the logo and headline, darkened automatically
     templates/assets/clients/     client logos   (png, jpg, webp)
-    templates/assets/portfolio/   project photos (png, jpg, webp)
+    templates/assets/portfolio/   project photos shown full width (see PHOTOS for which file goes where)
 
 Images go inside each email as inline attachments (src="cid:..."), so they
 show without hosting them anywhere. WebP is converted to PNG/JPEG because
@@ -35,10 +35,22 @@ CARD_RADIUS = 20
 CARD_FILL = (17, 17, 17, 255)
 CARD_OUTLINE = (58, 58, 58, 255)
 LIGHTEN_BELOW = 95          # on black cards, logo pixels darker than this (luminance) turn white
-PORTFOLIO_SIZE = (560, 420) # shown at 264x198, cropped to 4:3
-HERO_SIZE = (1200, 1040)    # shown 600 wide behind the header + hero, cropped to fit
+HERO_SIZE = (1200, 1040)    # shown at 600x520 behind the hero text, cropped to fit
 HERO_DARKEN = 0.58          # black layer opacity over the hero photo (lower = more photo shows)
-MAX_PORTFOLIO = 6
+
+# Full-width project photos, in email order: template key -> (file in portfolio/,
+# pixel size = 2x the shown size, NEST logo corner or None, pixels cut off the top
+# after fitting to that size).
+# intro* sit above the hero, outro* below the footer.
+PHOTOS = {
+    "intro1": ("IMG04259.jpg", HERO_SIZE, "right", 66),   # shown at 600x487
+    "intro2": ("IMG04385.jpg", HERO_SIZE, None, 0),
+    "outro1": ("IMG01676.jpg", (1200, 1200), None, 0),    # portrait photo cropped square
+    "outro2": ("IMG04715.jpg", (1200, 800), None, 0),
+}
+PHOTO_LOGO_WIDTH = 220      # shown at 110px
+PHOTO_LOGO_MARGIN = 36      # shown at 18px from the top and side edges
+PHOTO_SHADE = 0.55          # darkest point of the shade behind the logo, so it reads on bright skies
 
 # Mail apps in dark mode recolor the email's backgrounds and text but never its images.
 # So the client logos sit on black cards that are part of the image, and their dark
@@ -145,28 +157,59 @@ def _hero() -> EmailImage | None:
     return EmailImage("hero", _jpeg(im, quality=72), "jpeg", "")
 
 
-def _portfolio(path: Path, index: int) -> EmailImage:
+def _corner_shade(size: tuple, corner: str) -> Image.Image:
+    """Black layer that fades out from the top-left/right corner (an L mask's worth of alpha)."""
+    small_w, small_h = 60, round(60 * size[1] / size[0])
+    mask = Image.new("L", (small_w, small_h))
+    reach = small_w * 0.55
+    for y in range(small_h):
+        for x in range(small_w):
+            d = ((x / reach) ** 2 + (y / (reach * 0.7)) ** 2) ** 0.5
+            mask.putpixel((x, y), round(255 * PHOTO_SHADE * max(0.0, 1 - d) ** 1.5))
+    if corner == "right":
+        mask = ImageOps.mirror(mask)
+    return mask.resize(size, Image.BILINEAR)
+
+
+def _photo(key: str, filename: str, size: tuple, logo_corner: str | None,
+           cut_top: int) -> EmailImage | None:
+    path = ASSETS_DIR / "portfolio" / filename
+    if not path.exists():
+        return None
     im = ImageOps.exif_transpose(Image.open(path))      # respect phone rotation
-    im = ImageOps.fit(im.convert("RGB"), PORTFOLIO_SIZE, Image.LANCZOS)
-    return EmailImage(f"work{index}", _jpeg(im), "jpeg", _alt_from_filename(path))
+    im = ImageOps.fit(im.convert("RGB"), size, Image.LANCZOS, centering=(0.5, 0.45))
+    if cut_top:
+        im = im.crop((0, cut_top, im.width, im.height))
+        size = im.size
+    logo_path = ASSETS_DIR / "logo.png"
+    if logo_corner and logo_path.exists():
+        # The logo is part of the photo: no background-image support needed, and
+        # dark mode never recolors it.
+        im.paste((17, 17, 17), (0, 0, *size), _corner_shade(size, logo_corner))
+        logo = Image.open(logo_path).convert("RGBA")
+        logo.thumbnail((PHOTO_LOGO_WIDTH, PHOTO_LOGO_WIDTH), Image.LANCZOS)
+        x = size[0] - logo.width - PHOTO_LOGO_MARGIN if logo_corner == "right" else PHOTO_LOGO_MARGIN
+        im.paste(logo, (x, PHOTO_LOGO_MARGIN), logo)
+    return EmailImage(key, _jpeg(im, quality=74), "jpeg", "NEST")
 
 
 @lru_cache(maxsize=1)
 def load_email_images() -> dict:
-    """{"logo", "hero": EmailImage|None, "clients", "portfolio": [...]} — built once per run."""
+    """{"logo", "hero": EmailImage|None, "clients": [...], "photos": {key: EmailImage}}
+    — built once per run."""
+    photos = {key: img for key, spec in PHOTOS.items() if (img := _photo(key, *spec))}
     return {
-        "logo": _logo(),
+        "logo": _logo(),    # footer (and the hero, if the first photo is missing)
         "hero": _hero(),
         "clients": [_client(p, i) for i, p in enumerate(_image_files(ASSETS_DIR / "clients"))],
-        "portfolio": [_portfolio(p, i) for i, p in
-                      enumerate(_image_files(ASSETS_DIR / "portfolio")[:MAX_PORTFOLIO])],
+        "photos": photos,
     }
 
 
 def all_images(images: dict) -> list[EmailImage]:
     """Flat list of every image, for attaching to an email."""
     singles = [images[k] for k in ("logo", "hero") if images.get(k)]
-    return singles + images["clients"] + images["portfolio"]
+    return singles + images["clients"] + list(images["photos"].values())
 
 
 def template_images(images: dict, preview: bool = False) -> dict:
@@ -185,5 +228,5 @@ def template_images(images: dict, preview: bool = False) -> dict:
         "logo_src": src(images["logo"]) if images["logo"] else "",
         "hero_src": src(images["hero"]) if images.get("hero") else "",
         "clients": [{"src": src(c), "alt": c.alt} for c in images["clients"]],
-        "portfolio": [{"src": src(p), "alt": p.alt} for p in images["portfolio"]],
+        "photos": {key: src(img) for key, img in images["photos"].items()},
     }

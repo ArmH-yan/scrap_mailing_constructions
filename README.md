@@ -65,7 +65,7 @@ src/
 tracker/app.py          Click redirect and unsubscribe server (Flask)
 sql/schema/             Database schema (safe to re-run, upgrades in place)
 templates/              Email template (Jinja2)
-  assets/               Logo, client logos, portfolio photos
+  assets/               Logo, client logos, project photos
 ```
 
 ## Getting started

@@ -228,7 +228,6 @@ def render_email(template, company_name: str, token: str = "",
         company_name=short_company_name(company_name),
         sender_name=os.getenv("SMTP_FROM_NAME", ""),
         sender_email=os.getenv("SMTP_FROM_EMAIL", "") or "info@thenest.am",
-        show_placeholders=preview_dir is not None,
         **template_images(images, preview=preview_dir is not None),
         **links,
     )

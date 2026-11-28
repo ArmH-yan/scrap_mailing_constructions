@@ -264,8 +264,9 @@ unique per company, type and value.
 `EMAIL_TEMPLATE_PATH`). It is built from 600px tables with inline styles so it looks the same
 in Gmail, Outlook and Apple Mail, and stacks into one column on phones.
 
-Sections: logo → hero with call button → greeting → services → why us → portfolio →
-client logos → call to action (phone + website) → footer → unsubscribe line.
+Sections: photo with the NEST logo → photo → hero with call button → greeting → services →
+why us → client logos → call to action (phone + website) → footer → photo → photo →
+unsubscribe line.
 
 **Editing text:** the brand name, phone, website and colors are set once at the top of the
 template (`{% set brand = ... %}`, `phone_link`, `site_text`, `yellow`…). Services and
@@ -277,7 +278,8 @@ template (`{% set brand = ... %}`, `phone_link`, `site_text`, `yellow`…). Serv
 |--------|----------|-------|
 | `templates/assets/logo.png` | Header logo | White lettering, transparent background; shown directly on the black header |
 | `templates/assets/clients/` | "Մեզ վստահում են" logo grid | 5 per row (2 per row on phones), file name order; each logo is placed on a black rounded card, and dark lettering on transparent logos is turned white |
-| `templates/assets/portfolio/` | "Մեր աշխատանքները" photos | Up to 6, cropped to 4:3, file name order (`01-…`, `02-…`) |
+| `templates/assets/hero.jpg` | Photo behind the hero headline | Cropped to 600×520 and darkened (`HERO_DARKEN`) |
+| `templates/assets/portfolio/` | Full-width photos above the hero and below the footer | Which file goes where, and its size, is set in `PHOTOS` in `src/email_assets.py`; the first one gets the logo in its top-left corner; a missing file is skipped |
 
 Images are attached to each email inline (`cid:`), so nothing needs to be hosted.
 
@@ -285,15 +287,13 @@ Images are attached to each email inline (`cid:`), so nothing needs to be hosted
 dark colors (the `dm-*` classes). Gmail's apps and Outlook for Windows recolor emails
 themselves, so the header, hero, call to action and footer are black in every mode, and the
 logo and client cards are images (mail apps never recolor images).
-With no portfolio photos the section is left out of sent emails; `--preview` shows
-placeholders where they will go.
 
 **Variables** (filled in by `main.py`):
 
 | Variable | Value |
 |----------|-------|
 | `{{ company_name }}` | Short name for the greeting (`"MACON" LLC` → `MACON`); empty → "Հարգելի գործընկեր" |
-| `{{ logo_src }}`, `{{ clients }}`, `{{ portfolio }}` | Images from `templates/assets/` |
+| `{{ photos }}`, `{{ hero_src }}`, `{{ clients }}`, `{{ logo_src }}` | Images from `templates/assets/` (`logo_src` only when the first photo is missing) |
 | `{{ sender_email }}` | `SMTP_FROM_EMAIL` (shown in the footer) |
 | `{{ website_url }}` | Tracked website link; the template falls back to `https://thenest.am` while `TRACK_BASE_URL` is unset |
 | `{{ unsubscribe_url }}` | Tracked unsubscribe link; without it the footer asks people to reply «Չուղարկել» |
@@ -327,7 +327,7 @@ from the HTML.
 | `IMAP_LOOKBACK_DAYS` | 30 | How far back to scan |
 | `EMAIL_TEMPLATE_PATH` | templates/email_template.html | Template file |
 | `EMAIL_SUBJECT` | Անվտանգության և փոշեպաշտպան ցանցեր ձեր շինհրապարակի համար | Subject line |
-| `EMAIL_ASSETS_DIR` | templates/assets | Logo, client logos and portfolio photos |
+| `EMAIL_ASSETS_DIR` | templates/assets | Logo, client logos and project photos |
 | `TEST_EMAIL` | — | Recipient for `--send-test` |
 | `TRACK_BASE_URL` | empty | Public address of `tracker/app.py`; empty = no tracked links |
 | `WEBSITE_URL` | https://thenest.am | Where clicks are redirected |

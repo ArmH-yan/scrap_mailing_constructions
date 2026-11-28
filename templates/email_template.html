@@ -3,15 +3,21 @@
 
   Variables (filled in by main.py):
     company_name     short company name, e.g. MACON (may be empty)
-    logo_src         NEST logo with white lettering (transparent), for the black header
-    hero_src         darkened photo behind the logo and headline (empty if no hero.jpg)
+    photos           {intro1, intro2, outro1, outro2: src} full-width project photos
+                     (templates/assets/portfolio/, see PHOTOS in src/email_assets.py);
+                     intro1 has the NEST logo in its corner
+    logo_src         NEST logo (white lettering): bottom-right of the footer, and in the
+                     hero only when there is no intro1 photo
+    hero_src         darkened photo behind the headline (empty if no hero.jpg)
     clients          [{src, alt}]  client logos on black cards (templates/assets/clients/)
-    portfolio        [{src, alt}]  project photos             (templates/assets/portfolio/)
-    show_placeholders  true in --preview when there are no portfolio photos yet
+    phone_url        tracked "see the phone number" link (NEST: /t/p/<token>), may be empty
     website_url      tracked website link (empty until TRACK_BASE_URL is set);
                      the website button adds ?to=/contact so the tracker lands on /contact
     unsubscribe_url  tracked unsubscribe link (empty until TRACK_BASE_URL is set)
     sender_email     reply address
+
+  Order: photo (with logo), photo, hero, greeting, services, why us, clients,
+  call to action, footer, photo, photo, unsubscribe line.
 
   Layout: 600px tables with inline styles — the only layout every email client
   (Gmail, Outlook, Apple Mail) renders the same way.
@@ -29,12 +35,26 @@
 {%- set site_text = "thenest.am" -%}
 {%- set site_url = website_url or "https://thenest.am" -%}
 {%- set contact_url = (website_url ~ "?to=/contact") if website_url else "https://thenest.am/contact" -%}
+{#- phone buttons: phone_url opens a page with the number and counts the tap ("called" in
+    NEST's mailing results); without it (test sends) they are a plain tel: link -#}
+{%- set call_url = phone_url or ("tel:" ~ phone_link) -%}
 {%- set yellow = "#E1A504" -%}
 {%- set black = "#111111" -%}
 {%- set gray = "#F3F3F1" -%}
 {%- set muted = "#5C5F66" -%}
 {%- set lock_black = "background-image:linear-gradient(#111111,#111111);" -%}
 {%- set font = "'Segoe UI', Arial, 'Noto Sans Armenian', Sylfaen, Helvetica, sans-serif" -%}
+{%- macro photo(key, line_above=true) -%}
+{%- if photos and photos[key] %}
+          <tr>
+            <td bgcolor="{{ black }}" style="background-color:{{ black }}; {{ lock_black }} padding:0; font-size:0; line-height:0;{% if line_above %} border-top:4px solid {{ yellow }};{% endif %}">
+              <a href="{{ site_url }}" target="_blank" style="display:block;">
+                <img src="{{ photos[key] }}" width="600" alt="{{ brand }}" style="width:100%; max-width:600px; height:auto; display:block;">
+              </a>
+            </td>
+          </tr>
+{%- endif %}
+{%- endmacro -%}
 <!DOCTYPE html>
 <html lang="hy" xmlns="http://www.w3.org/1999/xhtml">
 <head>
@@ -99,7 +119,11 @@
 
         <table role="presentation" class="container dm-surface" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="width:600px; max-width:600px; background-color:#FFFFFF;">
 
-          <!-- ===== Header + hero: darkened photo (hero.jpg) behind the logo and headline =====
+          <!-- ===== Top photos (the first one carries the NEST logo) ===== -->
+          {{- photo("intro1", line_above=false) }}
+          {{- photo("intro2") }}
+
+          <!-- ===== Hero: darkened photo (hero.jpg) behind the headline =====
                Background images: the background attribute and CSS for most apps, VML for
                Outlook for Windows. Apps that show no background image get solid black. -->
           <tr>
@@ -112,15 +136,13 @@
                 <v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true;">
               <![endif]-->
               {%- endif %}
+              {%- set hero_logo = logo_src and not (photos and photos.intro1) %}
+              {%- if hero_logo %}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td align="center" style="padding:0 0 6px 0;">
                     <a href="{{ site_url }}" target="_blank">
-                      {%- if logo_src %}
                       <img src="{{ logo_src }}" width="200" alt="{{ brand }}" style="width:200px; max-width:200px; height:auto;">
-                      {%- else %}
-                      <span style="font-family:{{ font }}; font-size:32px; font-weight:800; color:#FFFFFF; letter-spacing:4px;">NEST</span>
-                      {%- endif %}
                     </a>
                   </td>
                 </tr>
@@ -130,7 +152,8 @@
                   </table>
                 </td></tr>
               </table>
-              <p style="margin:30px 0 14px 0; font-family:{{ font }}; font-size:13px; line-height:18px; font-weight:700; letter-spacing:1.5px; color:{{ yellow }};">
+              {%- endif %}
+              <p style="margin:{{ '30px' if hero_logo else '6px' }} 0 14px 0; font-family:{{ font }}; font-size:13px; line-height:18px; font-weight:700; letter-spacing:1.5px; color:{{ yellow }};">
                 ՇԻՆՀՐԱՊԱՐԱԿԻ ԱՆՎՏԱՆԳՈՒԹՅՈՒՆ
               </p>
               <h1 class="hero-title dm-white" style="margin:0 0 16px 0; font-family:{{ font }}; font-size:30px; line-height:38px; font-weight:800; color:#FFFFFF;">
@@ -142,8 +165,8 @@
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="btn" bgcolor="{{ yellow }}" style="background-color:{{ yellow }}; border-radius:4px;">
-                    <a href="tel:{{ phone_link }}" target="_blank" style="display:inline-block; padding:14px 34px; font-family:{{ font }}; font-size:16px; font-weight:700; color:{{ black }}; text-decoration:none;">
-                      Զանգահարել
+                    <a href="{{ call_url }}" target="_blank" style="display:inline-block; padding:14px 34px; font-family:{{ font }}; font-size:16px; font-weight:700; color:{{ black }}; text-decoration:none;">
+                      Տեսնել Հեռախոսահամարը
                     </a>
                   </td>
                 </tr>
@@ -206,43 +229,6 @@
               {%- endfor %}
             </td>
           </tr>
-
-          <!-- ===== Portfolio ===== -->
-          {%- set works = portfolio if portfolio else ([{"src": "", "alt": "Լուսանկար 1"}, {"src": "", "alt": "Լուսանկար 2"}, {"src": "", "alt": "Լուսանկար 3"}, {"src": "", "alt": "Լուսանկար 4"}] if show_placeholders else []) %}
-          {%- if works %}
-          <tr>
-            <td class="px dm-surface" style="padding:16px 40px 20px 40px;">
-              <h2 class="dm-text" style="margin:0 0 6px 0; font-family:{{ font }}; font-size:21px; line-height:28px; font-weight:800; color:{{ black }};">
-                Մեր աշխատանքները
-              </h2>
-              <p class="dm-muted" style="margin:0 0 18px 0; font-family:{{ font }}; font-size:15px; line-height:23px; color:{{ muted }};">
-                Իրականացված նախագծերից մի քանիսը։
-              </p>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                {%- for row in works | batch(2) %}
-                <tr>
-                  {%- for work in row %}
-                  <td class="stack stack-gap" width="50%" valign="top" style="width:50%; padding:0 {{ '6px' if loop.first else '0' }} 12px {{ '0' if loop.first else '6px' }};">
-                    {%- if work.src %}
-                    <img class="work-img" src="{{ work.src }}" width="254" alt="{{ work.alt }}" style="width:100%; max-width:254px; height:auto; border-radius:4px;">
-                    {%- else %}
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td class="dm-ph" align="center" height="190" bgcolor="#E4E4E0" style="height:190px; background-color:#E4E4E0; border:2px dashed #BDBDB6; font-family:{{ font }}; font-size:14px; color:#8A8A84;">
-                          {{ work.alt }}
-                        </td>
-                      </tr>
-                    </table>
-                    {%- endif %}
-                  </td>
-                  {%- endfor %}
-                  {%- if row | length == 1 %}<td class="stack" width="50%" style="width:50%;"></td>{% endif %}
-                </tr>
-                {%- endfor %}
-              </table>
-            </td>
-          </tr>
-          {%- endif %}
 
           <!-- ===== Why us ===== -->
           <tr>
@@ -326,8 +312,8 @@
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
                       <tr>
                         <td class="btn" bgcolor="{{ yellow }}" style="background-color:{{ yellow }}; border-radius:4px;">
-                          <a href="tel:{{ phone_link }}" target="_blank" style="display:inline-block; padding:13px 24px; font-family:{{ font }}; font-size:15px; font-weight:700; color:{{ black }}; text-decoration:none;">
-                            Զանգահարել
+                          <a href="{{ call_url }}" target="_blank" style="display:inline-block; padding:13px 24px; font-family:{{ font }}; font-size:15px; font-weight:700; color:{{ black }}; text-decoration:none;">
+                            Տեսնել Հեռախոսահամարը
                           </a>
                         </td>
                       </tr>
@@ -355,17 +341,33 @@
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr><td height="1" bgcolor="#2A2A2A" style="height:1px; line-height:1px; font-size:1px; background-color:#2A2A2A;">&nbsp;</td></tr>
               </table>
-              <p style="margin:24px 0 6px 0; font-size:16px; line-height:22px; font-weight:800; color:#FFFFFF;">{{ brand }}</p>
-              <p style="margin:0 0 14px 0; font-size:14px; line-height:21px; color:#A9A9A9;">
-                Անվտանգության և փոշեպաշտպան ցանցեր
-              </p>
-              <p style="margin:0; font-size:14px; line-height:24px; color:#FFFFFF;">
-                <a href="tel:{{ phone_link }}" style="color:{{ yellow }}; text-decoration:none;">{{ phone_text }}</a><br>
-                <a href="{{ site_url }}" target="_blank" style="color:{{ yellow }}; text-decoration:none;">{{ site_text }}</a><br>
-                <a href="mailto:{{ sender_email }}" style="color:{{ yellow }}; text-decoration:none;">{{ sender_email }}</a>
-              </p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td valign="bottom" style="font-family:{{ font }};">
+                    <p style="margin:24px 0 6px 0; font-size:16px; line-height:22px; font-weight:800; color:#FFFFFF;">{{ brand }}</p>
+                    <p style="margin:0 0 14px 0; font-size:14px; line-height:21px; color:#A9A9A9;">
+                      Անվտանգության և փոշեպաշտպան ցանցեր
+                    </p>
+                    <p style="margin:0; font-size:14px; line-height:24px; color:#FFFFFF;">
+                      <a href="{{ site_url }}" target="_blank" style="color:{{ yellow }}; text-decoration:none;">{{ site_text }}</a><br>
+                      <a href="mailto:{{ sender_email }}" style="color:{{ yellow }}; text-decoration:none;">{{ sender_email }}</a>
+                    </p>
+                  </td>
+                  {%- if logo_src %}
+                  <td width="110" align="right" valign="bottom" style="width:110px; padding:0 0 4px 12px;">
+                    <a href="{{ site_url }}" target="_blank">
+                      <img src="{{ logo_src }}" width="110" alt="{{ brand }}" style="width:110px; max-width:110px; height:auto;">
+                    </a>
+                  </td>
+                  {%- endif %}
+                </tr>
+              </table>
             </td>
           </tr>
+
+          <!-- ===== Bottom photos ===== -->
+          {{- photo("outro1") }}
+          {{- photo("outro2") }}
 
         </table>
 
