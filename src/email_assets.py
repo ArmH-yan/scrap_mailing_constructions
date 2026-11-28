@@ -4,6 +4,7 @@ Logo, client logos and portfolio photos, resized and converted for email.
 
 Drop files into these folders; they are resized automatically on send:
     templates/assets/logo.png     logo with white lettering, transparent, for the black header
+    templates/assets/hero.jpg     photo behind the logo and headline, darkened automatically
     templates/assets/clients/     client logos   (png, jpg, webp)
     templates/assets/portfolio/   project photos (png, jpg, webp)
 
@@ -35,6 +36,8 @@ CARD_FILL = (17, 17, 17, 255)
 CARD_OUTLINE = (58, 58, 58, 255)
 LIGHTEN_BELOW = 95          # on black cards, logo pixels darker than this (luminance) turn white
 PORTFOLIO_SIZE = (560, 420) # shown at 264x198, cropped to 4:3
+HERO_SIZE = (1200, 1040)    # shown 600 wide behind the header + hero, cropped to fit
+HERO_DARKEN = 0.58          # black layer opacity over the hero photo (lower = more photo shows)
 MAX_PORTFOLIO = 6
 
 # Mail apps in dark mode recolor the email's backgrounds and text but never its images.
@@ -128,6 +131,20 @@ def _client(path: Path, index: int) -> EmailImage:
                       _alt_from_filename(path))
 
 
+def _hero() -> EmailImage | None:
+    """Hero background: the photo cropped to the hero's shape with a black layer baked in.
+
+    The darkening is part of the image (not CSS), so white text stays readable in every
+    mail app, and apps that can't show background images just fall back to solid black.
+    """
+    path = ASSETS_DIR / "hero.jpg"
+    if not path.exists():
+        return None
+    im = ImageOps.fit(ImageOps.exif_transpose(Image.open(path)).convert("RGB"), HERO_SIZE, Image.LANCZOS)
+    im = Image.blend(im, Image.new("RGB", HERO_SIZE, (17, 17, 17)), HERO_DARKEN)
+    return EmailImage("hero", _jpeg(im, quality=72), "jpeg", "")
+
+
 def _portfolio(path: Path, index: int) -> EmailImage:
     im = ImageOps.exif_transpose(Image.open(path))      # respect phone rotation
     im = ImageOps.fit(im.convert("RGB"), PORTFOLIO_SIZE, Image.LANCZOS)
@@ -136,9 +153,10 @@ def _portfolio(path: Path, index: int) -> EmailImage:
 
 @lru_cache(maxsize=1)
 def load_email_images() -> dict:
-    """{"logo": EmailImage|None, "clients": [...], "portfolio": [...]} — built once per run."""
+    """{"logo", "hero": EmailImage|None, "clients", "portfolio": [...]} — built once per run."""
     return {
         "logo": _logo(),
+        "hero": _hero(),
         "clients": [_client(p, i) for i, p in enumerate(_image_files(ASSETS_DIR / "clients"))],
         "portfolio": [_portfolio(p, i) for i, p in
                       enumerate(_image_files(ASSETS_DIR / "portfolio")[:MAX_PORTFOLIO])],
@@ -147,7 +165,8 @@ def load_email_images() -> dict:
 
 def all_images(images: dict) -> list[EmailImage]:
     """Flat list of every image, for attaching to an email."""
-    return ([images["logo"]] if images["logo"] else []) + images["clients"] + images["portfolio"]
+    singles = [images[k] for k in ("logo", "hero") if images.get(k)]
+    return singles + images["clients"] + images["portfolio"]
 
 
 def template_images(images: dict, preview: bool = False) -> dict:
@@ -164,6 +183,7 @@ def template_images(images: dict, preview: bool = False) -> dict:
 
     return {
         "logo_src": src(images["logo"]) if images["logo"] else "",
+        "hero_src": src(images["hero"]) if images.get("hero") else "",
         "clients": [{"src": src(c), "alt": c.alt} for c in images["clients"]],
         "portfolio": [{"src": src(p), "alt": p.alt} for p in images["portfolio"]],
     }

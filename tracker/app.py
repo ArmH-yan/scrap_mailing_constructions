@@ -3,6 +3,7 @@ Email link tracker — counts clicks and handles unsubscribes.
 
 Routes (token = companies.tracking_token):
     GET  /r/<token>   log a click, redirect to WEBSITE_URL tagged with utm_source=email
+                      (?to=/contact redirects to that page of the site instead)
     GET  /u/<token>   unsubscribe confirmation page
     POST /u/<token>   unsubscribe (also used by Gmail/Outlook one-click unsubscribe)
     GET  /health
@@ -41,7 +42,10 @@ def click(token):
     company = find_company_by_token(engine, token)
     if company:
         record_email_event(engine, company["id"], "click", request.headers.get("User-Agent", "")[:300])
-    return redirect(utm_url(WEBSITE_URL, token if company else ""), code=302)
+    # ?to=/contact lands on a page of the site; only same-site paths (no "//host" redirects)
+    path = request.args.get("to", "")
+    target = WEBSITE_URL.rstrip("/") + path if path.startswith("/") and not path.startswith("//") else WEBSITE_URL
+    return redirect(utm_url(target, token if company else ""), code=302)
 
 
 @app.get("/u/<token>")

@@ -4,10 +4,12 @@
   Variables (filled in by main.py):
     company_name     short company name, e.g. MACON (may be empty)
     logo_src         NEST logo with white lettering (transparent), for the black header
+    hero_src         darkened photo behind the logo and headline (empty if no hero.jpg)
     clients          [{src, alt}]  client logos on black cards (templates/assets/clients/)
     portfolio        [{src, alt}]  project photos             (templates/assets/portfolio/)
     show_placeholders  true in --preview when there are no portfolio photos yet
-    website_url      tracked website link (empty until TRACK_BASE_URL is set)
+    website_url      tracked website link (empty until TRACK_BASE_URL is set);
+                     the website button adds ?to=/contact so the tracker lands on /contact
     unsubscribe_url  tracked unsubscribe link (empty until TRACK_BASE_URL is set)
     sender_email     reply address
 
@@ -26,10 +28,12 @@
 {%- set phone_text = "+374 41 751 500" -%}
 {%- set site_text = "thenest.am" -%}
 {%- set site_url = website_url or "https://thenest.am" -%}
+{%- set contact_url = (website_url ~ "?to=/contact") if website_url else "https://thenest.am/contact" -%}
 {%- set yellow = "#E1A504" -%}
 {%- set black = "#111111" -%}
 {%- set gray = "#F3F3F1" -%}
 {%- set muted = "#5C5F66" -%}
+{%- set lock_black = "background-image:linear-gradient(#111111,#111111);" -%}
 {%- set font = "'Segoe UI', Arial, 'Noto Sans Armenian', Sylfaen, Helvetica, sans-serif" -%}
 <!DOCTYPE html>
 <html lang="hy" xmlns="http://www.w3.org/1999/xhtml">
@@ -57,8 +61,8 @@
       .work-img { max-width: 100% !important; }
       .client-px { padding-left: 12px !important; padding-right: 12px !important; }
       .client-head { margin-left: 8px !important; margin-right: 8px !important; }
-      .client-cell { width: 47% !important; padding: 4px 1.5% !important; }
-      .client-img { width: 100% !important; max-width: 100% !important; height: auto !important; }
+      .desk-only { display: none !important; }
+      .mob-only { display: block !important; max-height: none !important; overflow: visible !important; }
     }
     @media (prefers-color-scheme: dark) {
       .dm-page { background-color: #0B0B0B !important; }
@@ -68,6 +72,7 @@
       .dm-muted { color: #B3B3B3 !important; }
       .dm-ph { background-color: #232323 !important; border-color: #4A4A4A !important; color: #8C8C8C !important; }
       .dm-foot { color: #8C8C8C !important; }
+      .dm-white { color: #FFFFFF !important; }
     }
     [data-ogsb] .dm-page { background-color: #0B0B0B !important; }
     [data-ogsb] .dm-surface { background-color: #171717 !important; }
@@ -76,9 +81,12 @@
     [data-ogsc] .dm-text { color: #F2F2F2 !important; }
     [data-ogsc] .dm-muted { color: #B3B3B3 !important; }
     [data-ogsc] .dm-ph, [data-ogsc] .dm-foot { color: #8C8C8C !important; }
+    [data-ogsc] .dm-white { color: #FFFFFF !important; }
+    /* Gmail's apps recolor background colors in dark mode but never background images,
+       so black sections also carry their black as a one-color gradient image (lock_black). */
   </style>
 </head>
-<body class="dm-page" style="margin:0; padding:0; background-color:{{ gray }};">
+<body class="body dm-page" style="margin:0; padding:0; background-color:{{ gray }};">
 
   <!-- Inbox preview text (hidden) -->
   <div style="display:none; max-height:0; overflow:hidden; mso-hide:all; font-size:1px; line-height:1px; color:{{ gray }};">
@@ -91,43 +99,61 @@
 
         <table role="presentation" class="container dm-surface" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="width:600px; max-width:600px; background-color:#FFFFFF;">
 
-          <!-- ===== Header: logo (black in every mode) ===== -->
+          <!-- ===== Header + hero: darkened photo (hero.jpg) behind the logo and headline =====
+               Background images: the background attribute and CSS for most apps, VML for
+               Outlook for Windows. Apps that show no background image get solid black. -->
           <tr>
-            <td align="center" bgcolor="{{ black }}" style="background-color:{{ black }}; padding:30px 30px 6px 30px; border-top:6px solid {{ yellow }};">
-              <a href="{{ site_url }}" target="_blank">
-                {%- if logo_src %}
-                <img src="{{ logo_src }}" width="200" alt="{{ brand }}" style="width:200px; max-width:200px; height:auto;">
-                {%- else %}
-                <span style="font-family:{{ font }}; font-size:32px; font-weight:800; color:#FFFFFF; letter-spacing:4px;">NEST</span>
-                {%- endif %}
-              </a>
-            </td>
-          </tr>
-
-          <!-- ===== Hero ===== -->
-          <tr>
-            <td class="px" bgcolor="{{ black }}" style="background-color:{{ black }}; padding:30px 40px 42px 40px;">
+            <td class="px" bgcolor="{{ black }}"{% if hero_src %} background="{{ hero_src }}"{% endif %} valign="top"
+                style="background-color:{{ black }};{% if hero_src %} background-image:url('{{ hero_src }}'); background-size:cover; background-position:center center; background-repeat:no-repeat;{% else %} {{ lock_black }}{% endif %} padding:30px 40px 42px 40px; border-top:6px solid {{ yellow }};">
+              {%- if hero_src %}
+              <!--[if gte mso 9]>
+              <v:rect xmlns:v="urn:schemas-microsoft-com:vml" fill="true" stroke="false" style="width:520px; mso-fit-shape-to-text:true;">
+                <v:fill type="frame" src="{{ hero_src }}" color="{{ black }}" />
+                <v:textbox inset="0,0,0,0" style="mso-fit-shape-to-text:true;">
+              <![endif]-->
+              {%- endif %}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr><td height="1" bgcolor="#2A2A2A" style="height:1px; line-height:1px; font-size:1px; background-color:#2A2A2A;">&nbsp;</td></tr>
+                <tr>
+                  <td align="center" style="padding:0 0 6px 0;">
+                    <a href="{{ site_url }}" target="_blank">
+                      {%- if logo_src %}
+                      <img src="{{ logo_src }}" width="200" alt="{{ brand }}" style="width:200px; max-width:200px; height:auto;">
+                      {%- else %}
+                      <span style="font-family:{{ font }}; font-size:32px; font-weight:800; color:#FFFFFF; letter-spacing:4px;">NEST</span>
+                      {%- endif %}
+                    </a>
+                  </td>
+                </tr>
+                <tr><td style="padding-top:30px;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr><td height="1" bgcolor="#3A3A3A" style="height:1px; line-height:1px; font-size:1px; background-color:#3A3A3A;">&nbsp;</td></tr>
+                  </table>
+                </td></tr>
               </table>
               <p style="margin:30px 0 14px 0; font-family:{{ font }}; font-size:13px; line-height:18px; font-weight:700; letter-spacing:1.5px; color:{{ yellow }};">
                 ՇԻՆՀՐԱՊԱՐԱԿԻ ԱՆՎՏԱՆԳՈՒԹՅՈՒՆ
               </p>
-              <h1 class="hero-title" style="margin:0 0 16px 0; font-family:{{ font }}; font-size:30px; line-height:38px; font-weight:800; color:#FFFFFF;">
+              <h1 class="hero-title dm-white" style="margin:0 0 16px 0; font-family:{{ font }}; font-size:30px; line-height:38px; font-weight:800; color:#FFFFFF;">
                 Պրոֆեսիոնալ մոնտաժ՝ ճիշտ ժամանակին
               </h1>
-              <p style="margin:0 0 28px 0; font-family:{{ font }}; font-size:16px; line-height:25px; color:#D6D6D6;">
+              <p class="dm-white" style="margin:0 0 28px 0; font-family:{{ font }}; font-size:16px; line-height:25px; color:#FFFFFF;">
                 Տեղադրում ենք անվտանգության և փոշեպաշտպան ցանցեր՝ հարմարեցված ձեր օբյեկտի պահանջներին ու ժամանակացույցին։
               </p>
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="btn" bgcolor="{{ yellow }}" style="background-color:{{ yellow }}; border-radius:4px;">
-                    <a href="tel:{{ phone_link }}" target="_blank" style="display:inline-block; padding:14px 26px; font-family:{{ font }}; font-size:16px; font-weight:700; color:{{ black }}; text-decoration:none;">
-                      Զանգահարել՝ {{ phone_text }}
+                    <a href="tel:{{ phone_link }}" target="_blank" style="display:inline-block; padding:14px 34px; font-family:{{ font }}; font-size:16px; font-weight:700; color:{{ black }}; text-decoration:none;">
+                      Զանգահարել
                     </a>
                   </td>
                 </tr>
               </table>
+              {%- if hero_src %}
+              <!--[if gte mso 9]>
+                </v:textbox>
+              </v:rect>
+              <![endif]-->
+              {%- endif %}
             </td>
           </tr>
 
@@ -260,31 +286,34 @@
               <p class="dm-muted client-head" style="margin:0 30px 16px 30px; font-family:{{ font }}; font-size:15px; line-height:23px; color:{{ muted }};">
                 Մեր հաճախորդները՝ Հայաստանի առաջատար կառուցապատողներ և շինարարական ընկերություններ։
               </p>
-              <table role="presentation" class="dm-panel" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ gray }}" style="background-color:{{ gray }}; border-radius:6px;">
+              {#- Two plain table grids (tables never collapse into one column, whatever the
+                  mail app): 5 per row everywhere, and a 2-per-row grid that phones switch to
+                  when the app supports it (.mob-only / .desk-only). #}
+              {%- macro client_grid(per_row, cell_width) %}
+              <table role="presentation" class="dm-panel" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ gray }}" style="background-color:{{ gray }}; border-radius:6px; table-layout:fixed;">
+                {%- for row in clients | batch(per_row) %}
                 <tr>
-                  {#- Inline-block cards (216x224 images shown at 106px): 5 per line on desktop, 2 on phones.
-                      Outlook for Windows ignores inline-block, so it gets a plain 5-column table. #}
-                  <td class="dm-panel" align="center" style="padding:5px 0; font-size:0; line-height:0; text-align:center;">
-                    <!--[if mso]><table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><![endif]-->
-                    {%- for client in clients %}
-                    {%- if loop.index0 and loop.index0 % 5 == 0 %}<!--[if mso]></tr><tr><![endif]-->{% endif %}
-                    <!--[if mso]><td style="padding:3px;"><![endif]-->
-                    <div class="client-cell" style="display:inline-block; width:106px; padding:3px; vertical-align:top;">
-                      <img class="client-img" src="{{ client.src }}" width="106" alt="{{ client.alt }}" style="width:106px; max-width:100%; height:auto; display:block;">
-                    </div>
-                    <!--[if mso]></td><![endif]-->
-                    {%- endfor %}
-                    <!--[if mso]></tr></table><![endif]-->
+                  {%- for client in row %}
+                  <td class="dm-panel" align="center" valign="middle" width="{{ (100 / per_row) | round(2) }}%" style="width:{{ (100 / per_row) | round(2) }}%; padding:4px;">
+                    <img src="{{ client.src }}" width="{{ cell_width }}" alt="{{ client.alt }}" style="width:100%; max-width:{{ cell_width }}px; height:auto; display:block; margin:0 auto;">
                   </td>
+                  {%- endfor %}
+                  {%- for _ in range(per_row - row | length) %}<td class="dm-panel" style="padding:4px;"></td>{% endfor %}
                 </tr>
+                {%- endfor %}
               </table>
+              {%- endmacro %}
+              <div class="desk-only">{{ client_grid(5, 106) }}</div>
+              <!--[if !mso]><!-->
+              <div class="mob-only" style="display:none; max-height:0; overflow:hidden;">{{ client_grid(2, 120) }}</div>
+              <!--<![endif]-->
             </td>
           </tr>
           {%- endif %}
 
           <!-- ===== Call to action (black in every mode) ===== -->
           <tr>
-            <td class="px" bgcolor="{{ black }}" style="background-color:{{ black }}; padding:36px 40px 32px 40px; border-top:4px solid {{ yellow }};">
+            <td class="px" bgcolor="{{ black }}" style="background-color:{{ black }}; {{ lock_black }} padding:36px 40px 32px 40px; border-top:4px solid {{ yellow }};">
               <h2 style="margin:0 0 10px 0; font-family:{{ font }}; font-size:23px; line-height:30px; font-weight:800; color:#FFFFFF;">
                 Քննարկենք ձեր նախագիծը
               </h2>
@@ -298,7 +327,7 @@
                       <tr>
                         <td class="btn" bgcolor="{{ yellow }}" style="background-color:{{ yellow }}; border-radius:4px;">
                           <a href="tel:{{ phone_link }}" target="_blank" style="display:inline-block; padding:13px 24px; font-family:{{ font }}; font-size:15px; font-weight:700; color:{{ black }}; text-decoration:none;">
-                            {{ phone_text }}
+                            Զանգահարել
                           </a>
                         </td>
                       </tr>
@@ -308,7 +337,7 @@
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
                       <tr>
                         <td class="btn" style="border:2px solid {{ yellow }}; border-radius:4px;">
-                          <a href="{{ site_url }}" target="_blank" style="display:inline-block; padding:11px 22px; font-family:{{ font }}; font-size:15px; font-weight:700; color:{{ yellow }}; text-decoration:none;">
+                          <a href="{{ contact_url }}" target="_blank" style="display:inline-block; padding:11px 22px; font-family:{{ font }}; font-size:15px; font-weight:700; color:{{ yellow }}; text-decoration:none;">
                             Այցելել {{ site_text }}
                           </a>
                         </td>
@@ -322,7 +351,7 @@
 
           <!-- ===== Footer ===== -->
           <tr>
-            <td class="px" bgcolor="{{ black }}" style="background-color:{{ black }}; padding:0 40px 30px 40px; font-family:{{ font }};">
+            <td class="px" bgcolor="{{ black }}" style="background-color:{{ black }}; {{ lock_black }} padding:0 40px 30px 40px; font-family:{{ font }};">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr><td height="1" bgcolor="#2A2A2A" style="height:1px; line-height:1px; font-size:1px; background-color:#2A2A2A;">&nbsp;</td></tr>
               </table>
